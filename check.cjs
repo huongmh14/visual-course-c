@@ -64,7 +64,7 @@ function measureTextSpan(tx) {
 
 (async () => {
   const svgStub = createStubSvgRoot();
-  const { COURSES, COURSE_EN, COURSE_RESOURCES } = await import("./src/content/index.js");
+  const { COURSES, COURSE_EN, COURSE_RELATED, COURSE_RESOURCES } = await import("./src/content/index.js");
   const { hasScene, listRegisteredScenes, renderScene } = await import("./src/engine/index.js");
   const { highlightC } = await import("./src/core/formatters.js");
   const { getArchifyDiagram } = await import("./src/ui/stage.js");
@@ -133,6 +133,15 @@ function measureTextSpan(tx) {
       }
       assert.ok(COURSE_RESOURCES[lesson.id].some((resource) => resource.kind === "reading"));
       assert.ok(COURSE_RESOURCES[lesson.id].every((resource) => resource.note.length === 2 && resource.note.every(Boolean)));
+      const relatedLinks = COURSE_RELATED[lesson.id] || [];
+      assert.ok(relatedLinks.length >= 2, `Missing related links for ${lesson.id}`);
+      for (const link of relatedLinks) {
+        assert.notEqual(link.lessonId, lesson.id, `Self-link in ${lesson.id}`);
+        const target = ready.find((l) => l.id === link.lessonId);
+        assert.ok(target, `Unknown related lessonId ${link.lessonId} in ${lesson.id}`);
+        assert.ok(Number.isInteger(link.stepIndex) && target.steps[link.stepIndex], `Invalid stepIndex ${link.stepIndex} -> ${link.lessonId} in ${lesson.id}`);
+        assert.ok(Array.isArray(link.why) && link.why.length === 2 && link.why.every(Boolean), `Missing bilingual why in ${lesson.id}`);
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import { createTranslator } from "./core/formatters.js";
 import { createStore, loadPersistedSnapshot } from "./core/store.js";
 import { createSearchIndex } from "./core/search-index.js";
 import {
+  COURSE_RELATED,
   COURSE_RESOURCES,
   createDomLocalizer,
   getCourse,
@@ -25,6 +26,7 @@ import {
   renderOpenQuestions,
   renderQuiz,
   renderLearnList,
+  renderRelatedLinks,
   renderResources
 } from "./ui/narrative.js";
 import { createSearchModal } from "./ui/search-modal.js";
@@ -79,6 +81,8 @@ const el = {
   btnPrev: document.getElementById("btn-prev-step"),
   btnNext: document.getElementById("btn-next-step"),
   learnList: document.getElementById("learn-list"),
+  relatedCard: document.getElementById("related-card"),
+  relatedList: document.getElementById("related-list"),
   btnTheme: document.getElementById("btn-theme"),
   btnReplay: document.getElementById("btn-replay"),
   btnPlayPause: document.getElementById("btn-playpause"),
@@ -276,6 +280,24 @@ function render(state) {
     lang: state.lang,
     resources: COURSE_RESOURCES,
     t
+  });
+
+  renderRelatedLinks(el.relatedCard, el.relatedList, {
+    lessonId: lesson.id,
+    lang: state.lang,
+    course,
+    related: COURSE_RELATED,
+    t,
+    onJump(targetLessonId, targetStepIndex, targetLesson) {
+      el.upcomingOverlay.classList.add("hidden");
+      navigateTo(targetLessonId, targetStepIndex);
+      toast.show(
+        t(
+          `Đã chuyển tới Bài ${targetLesson.number} · Bước ${targetStepIndex + 1}`,
+          `Jumped to Lesson ${targetLesson.number} · Step ${targetStepIndex + 1}`
+        )
+      );
+    }
   });
 
   renderCourseTree(el, {

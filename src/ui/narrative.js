@@ -190,3 +190,63 @@ export function renderResources(resourceListEl, { lessonId, lang, resources, t }
     )
     .join("");
 }
+
+export function renderRelatedLinks(
+  relatedCardEl,
+  relatedListEl,
+  { lessonId, lang, course, related, t, onJump }
+) {
+  const renderKey = `${lessonId}:${lang}`;
+  if (relatedListEl.dataset.renderKey === renderKey) return;
+  relatedListEl.dataset.renderKey = renderKey;
+
+  const entries = related[lessonId] || [];
+  if (!entries.length) {
+    relatedCardEl.classList.add("hidden");
+    relatedListEl.innerHTML = "";
+    return;
+  }
+
+  const lessonById = new Map(
+    course.modules.flatMap((m) => m.lessons).map((l) => [l.id, l])
+  );
+
+  const items = entries
+    .map((entry) => {
+      const targetLesson = lessonById.get(entry.lessonId);
+      const targetStep = targetLesson?.steps?.[entry.stepIndex];
+      if (!targetLesson || !targetStep) return null;
+      return { ...entry, targetLesson, targetStep };
+    })
+    .filter(Boolean);
+
+  if (!items.length) {
+    relatedCardEl.classList.add("hidden");
+    relatedListEl.innerHTML = "";
+    return;
+  }
+
+  relatedCardEl.classList.remove("hidden");
+  relatedListEl.innerHTML = items
+    .map(
+      ({ lessonId: targetId, stepIndex, why, targetLesson, targetStep }) => `
+      <button type="button" class="related-link-btn" data-lesson-id="${escHtml(targetId)}" data-step-index="${stepIndex}">
+        <span class="related-link-top">
+          <span class="related-link-badge">${t("Bài", "Lesson")} ${escHtml(targetLesson.number)} · ${t("Bước", "Step")} ${stepIndex + 1}</span>
+          <span class="related-link-arrow" aria-hidden="true">↗</span>
+        </span>
+        <span class="related-link-title">${escHtml(targetStep.title)}</span>
+        <span class="related-link-why">${escHtml(t(...why))}</span>
+      </button>`
+    )
+    .join("");
+
+  relatedListEl.querySelectorAll(".related-link-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.lessonId;
+      const idx = Number(btn.dataset.stepIndex);
+      const targetLesson = lessonById.get(targetId);
+      if (targetLesson) onJump(targetId, idx, targetLesson);
+    });
+  });
+}

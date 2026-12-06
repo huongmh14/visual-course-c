@@ -460,3 +460,70 @@
   color: var(--sage-ink);
 }
 
+
+/* Related Knowledge Cross-Links */
+.related-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.related-link-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated, var(--bg));
+  color: var(--ink);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.related-link-btn:hover,
+.related-link-btn:focus-visible {
+  border-color: var(--sage-strong);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.related-link-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.related-link-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-muted);
+}
+
+.related-link-arrow {
+  font-size: 12px;
+  color: var(--sage-strong);
+  font-weight: 700;
+}
+
+.related-link-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.related-link-why {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
