@@ -661,5 +661,233 @@ EOF`,
         }]
       }
     ]
+  },
+  "c-toolchain-gdb-git": {
+    title: "Embedded C Toolchain: GCC, GDB & Git",
+    subtitle:
+      "Master the 4 GCC build stages, strict compiler flags, conditional GDB CLI debugging, and clean Git workflows for embedded C projects.",
+    steps: [
+      {
+        title: "Four GCC stages: from .c source to executable",
+        body:
+          "A single command `gcc app.c -o /tmp/app` actually runs **4 distinct stages**: Preprocessing (`-E`, expands `#include` and `#define` into `.i`), Compilation (`-S`, checks syntax/types and emits assembly `.s`), Assembly (`-c`, creates machine-code object `.o` with unresolved external symbols), and Linking (`-o`, linker `ld` combines `.o` files with `libc` into the final executable). `undefined reference` errors always happen at stage 4 (Link), never stage 3. On STM32, `objcopy` then extracts `.bin`/`.hex` from `.elf` for flashing.",
+        codeLang: "Ubuntu WSL · run each GCC stage separately",
+        code: `# 1. Preprocess: expand #include and #define, strip comments
+gcc -E 02_debug_demo.c -o /tmp/demo.i
+
+# 2. Compile to Assembly (.s)
+gcc -S 02_debug_demo.c -o /tmp/demo.s
+
+# 3. Assemble into an object file (.o) - libraries not linked yet
+gcc -c 02_debug_demo.c -o /tmp/demo.o
+
+# 4. Link (.o + libc -> executable)
+gcc /tmp/demo.o -o /tmp/day01-demo`,
+        nodes: [
+          ["Preprocess (-E)", "Expand #include/#define"],
+          ["Compile (-S)", "Type check → .s"],
+          ["Assemble (-c)", "Emit object .o"],
+          ["Link (-o)", "Merge .o + libc"]
+        ],
+        callout: { text: "Syntax and type errors stop at stage 2 (-S/-c); missing function definitions (undefined reference) always fail at stage 4 (Link). Use gcc -E whenever a macro expands unexpectedly." },
+        diff: [
+          "gcc -E lets you inspect exact macro expansion (e.g., catching missing parentheses).",
+          "Multi-file projects compile each .c into its own .o before linking them together."
+        ],
+        kpis: [
+          { label: "Preprocess", value: "gcc -E", sub: "Outputs .i" },
+          { label: "Compile", value: "gcc -S", sub: "Outputs .s asm" },
+          { label: "Assemble", value: "gcc -c", sub: "Outputs .o obj" },
+          { label: "Link", value: "gcc -o", sub: "Outputs /tmp/app" }
+        ],
+        legend: ["Preprocess (-E)", "Assembly (-S)", "Object file (-c)", "Link (-o)"]
+      },
+      {
+        title: "Strict compiler flags & reading file:line:col diagnostics",
+        body:
+          "Plain `gcc main.c` silently lets subtle bugs slip through (wrong `printf` format specifiers, shadowed variables, ignored warnings). Our standard build enables `-Wall -Wextra -Wpedantic -Werror -Wshadow -g` and **forbids `-DNDEBUG`** (because `NDEBUG` strips every `assert`). GCC diagnostics follow `<file>:<line>:<col>: <severity>: <message> [-W...]`. Always **fix the first error from the top** and rebuild immediately — one missing `;` can trigger a cascade of fake errors below.",
+        codeLang: "Ubuntu WSL · strict flags & diagnostic format",
+        code: `# Standard build command (always output binaries to /tmp)
+gcc -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -g demo.c -o /tmp/app
+
+# GCC diagnostic anatomy:
+# demo.c:14:5: error: 'totla' undeclared; did you mean 'total'?
+#   14 |     totla = 10;
+#      |     ^~~~~
+# Rule: fix the first error first; note: lines are helper context.`,
+        nodes: [
+          ["Strict flags", "-Wall -Werror -g"],
+          ["Locate", "file:line:col"],
+          ["Classify", "error / [-W...]"],
+          ["Fix root", "Top error first"]
+        ],
+        callout: { text: "-Wall does not turn on every warning. -Werror forces zero warnings; -Wpedantic blocks non-standard extensions (like 0b1010); -Wshadow catches local variables hiding outer ones; -g embeds symbols for GDB." },
+        diff: [
+          "Enable -Werror so type mismatches or unused variables never get ignored.",
+          "Never pass -DNDEBUG during learning or testing because it disables every assert()."
+        ],
+        kpis: [
+          { label: "Core warnings", value: "-Wall -Wextra", sub: "Common pitfalls" },
+          { label: "ISO & shadow", value: "-Wpedantic", sub: "Plus -Wshadow" },
+          { label: "Fail fast", value: "-Werror", sub: "Warning → Error" },
+          { label: "GDB symbols", value: "-g", sub: "No -DNDEBUG" }
+        ],
+        legend: ["Core warnings", "ISO strictness", "Fail on warning", "Debug symbols"]
+      },
+      {
+        title: "Step-by-step debugging with GDB CLI & conditional breakpoints",
+        body:
+          "`printf` works for quick checks, but inside long loops or deep call chains, `gdb` lets you **freeze execution at the exact failure point**. Instead of pressing `next` 15 times, set a **conditional breakpoint** `break 02_debug_demo.c:71 if i == 15` and `run`. Know the difference between `next` (`n`, step over a function call) and `step` (`s`, step into the function body), inspect values with `print`/`display`, and run `backtrace` (`bt`) to see the full call stack back to `main`.",
+        codeLang: "GDB CLI · conditional debugging session",
+        code: `gcc -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -g 02_debug_demo.c -o /tmp/day01-demo
+gdb -q /tmp/day01-demo
+
+(gdb) break 02_debug_demo.c:71 if i == 15
+(gdb) run
+(gdb) print i
+(gdb) step          # enter classify_tick(15)
+(gdb) backtrace     # show call stack: classify_tick -> run_tick_loop -> main
+(gdb) continue      # resume until program exits`,
+        nodes: [
+          ["Build -g", "Embed names/lines"],
+          ["Cond break", "b :71 if i == 15"],
+          ["Step & inspect", "n / s / print"],
+          ["Call stack", "bt back to main"]
+        ],
+        callout: { text: "On real STM32 hardware you use the exact same break, next, step, print, and bt commands via arm-none-eabi-gdb over ST-Link/OpenOCD." },
+        diff: [
+          "next (n) steps over a call; step (s) enters the callee; finish runs until the current function returns.",
+          "display i automatically prints i after every next/step; remove it with undisplay."
+        ],
+        kpis: [
+          { label: "Exact stop", value: "break ... if", sub: "Conditional filter" },
+          { label: "Stepping", value: "next / step", sub: "Over / into call" },
+          { label: "Inspect", value: "print / display", sub: "Supports p/x hex" },
+          { label: "Call stack", value: "backtrace", sub: "Frames to main" }
+        ],
+        legend: ["Breakpoints", "Line stepping", "Variable inspection", "Call stack"],
+        openQuestions: [
+          {
+            scenario: "DEBUG SCENARIO · 1000-SAMPLE SENSOR LOOP",
+            prompt:
+              "A sensor loop runs from `i = 1` to `1000` and only produces the wrong result on sample `742` inside `classify_tick(i)`. Which `gdb` commands stop at `i == 742`, step into `classify_tick`, and show which function called it?",
+            placeholder: "Write the gdb sequence: break ... -> run -> step -> bt...",
+            hint: "Use a conditional breakpoint `break <file>:<line> if i == 742` (or `break classify_tick if tick == 742`), then `run`, `step`, and `backtrace`."
+          }
+        ]
+      },
+      {
+        title: "Clean Git workflow: targeted git add, restore, git mv & .gitignore",
+        body:
+          "Always inspect `git status` and `git diff` first, then stage with **`git add <specific files>`** instead of `git add -A` so build outputs (`.o`, `.exe`, `.elf`) and logs never pollute the repo. Safely undo edits with `git restore <file>` (discard working-tree edits) or `git restore --staged <file>` (unstage while keeping edits on disk). Remember: Git **does not store renames** — it detects them via ≥ 50% content similarity, so commit `git mv` on its own and view history across renames with `git log --follow`. Finally, `.gitignore` only ignores untracked files; untrack an already-committed binary with `git rm --cached`.",
+        codeLang: "Git CLI · clean workflow for C / STM32",
+        code: `# 1. Inspect status & diff before staging specific files
+git status
+git diff
+git add .gitignore sensor.c
+git commit -m "Add sensor module and ignore build artifacts"
+
+# 2. Rename cleanly and trace history across the rename
+git mv sensor.c temp_sensor.c
+git commit -m "Rename sensor.c to temp_sensor.c"
+git log --oneline --follow -- temp_sensor.c
+
+# 3. If app.exe was committed before adding to .gitignore:
+git rm --cached app.exe`,
+        nodes: [
+          ["Inspect", "git status / diff"],
+          ["Stage files", "git add <file>"],
+          ["Snapshot", "git commit -m"],
+          ["History", "git log --follow"]
+        ],
+        callout: { text: "Adding *.exe to .gitignore does not untrack a file that was already committed. Keep compiled binaries in /tmp/ on WSL and use git rm --cached to untrack accidental commits." },
+        diff: [
+          "git restore --staged <file> unstages without losing your edits on disk.",
+          "Avoid git add -A in C/STM32 repos to prevent committing .o, .elf, .bin, .hex, or build/."
+        ],
+        kpis: [
+          { label: "Inspect", value: "status & diff", sub: "Check before add" },
+          { label: "Clean stage", value: "git add <file>", sub: "Avoid -A" },
+          { label: "Rename", value: "git mv", sub: "Trace with --follow" },
+          { label: "Ignore trash", value: ".gitignore", sub: "Untrack: rm --cached" }
+        ],
+        legend: ["Working Tree", "Staging Area", "Git History", "Build Ignore"],
+        openQuestions: [
+          {
+            scenario: "GIT SCENARIO · COMMITTED BINARY & FILE RENAME",
+            prompt:
+              "1) You accidentally ran `git add` and `git commit` on `firmware.elf`, then added `*.elf` to `.gitignore`, yet `firmware.elf` stays tracked. Which command untracks it without deleting the file on disk? 2) After renaming `sensor.c` to `temp_sensor.c`, which `git log` flag shows commits from before the rename?",
+            placeholder: "Write both Git commands and a brief explanation...",
+            hint: "Run `git rm --cached firmware.elf` and commit; view history across renames with `git log --oneline --follow -- temp_sensor.c`."
+          }
+        ]
+      },
+      {
+        title: "Lab · Trigger GCC errors, inspect GDB stack & build a clean Git repo",
+        body:
+          "Open **Ubuntu (WSL)** and run all 3 hands-on exercises from Lesson 01 without dirtying the course folder: (1) Create `/tmp/err_lab.c`, intentionally trigger 3 errors (missing `;`, undeclared variable, `printf(\"%d\", 3.5)` mismatch) to read `file:line:col` and `[-W...]`, then fix cleanly under `-Werror`; (2) Compile `02_debug_demo.c` (or your `submission.c`) to `/tmp/day01-demo`, break at `i == 15`, run `step` + `bt`; (3) Initialize `/tmp/git-lab` with `.gitignore`, test `git restore`, `git mv`, and compare `git log` with and without `--follow`.",
+        codeLang: "Ubuntu WSL · Lesson 01 practice commands",
+        code: `# 1. Build & run 02_debug_demo.c into /tmp
+cd "/mnt/d/Study/Embeded Rikkeisoft/c-nhung/01-git-github-debug"
+gcc -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -g 02_debug_demo.c -o /tmp/day01-demo
+/tmp/day01-demo
+
+# 2. Launch GDB to verify conditional breakpoint & backtrace
+gdb -q /tmp/day01-demo
+# (gdb) b 02_debug_demo.c:71 if i == 15  ->  r  ->  p i  ->  s  ->  bt  ->  c
+
+# 3. Practice clean Git in an isolated sandbox repo
+mkdir -p /tmp/git-lab && cd /tmp/git-lab && git init`,
+        nodes: [
+          ["Lab 1 · GCC", "/tmp/err_lab.c"],
+          ["Lab 2 · GDB", "b :71 if i == 15"],
+          ["Lab 3 · Git", "/tmp/git-lab"]
+        ],
+        callout: { text: "Keep all error experiments and binaries inside /tmp/. For submission.c, also build with -fsanitize=address,undefined to verify memory safety." },
+        diff: [
+          "Lab 1: Trigger all 3 errors in /tmp/err_lab.c, log file:line:col, then build cleanly with -Werror.",
+          "Lab 2: Confirm 3 stack frames in GDB (tick_classify -> run_fizzbuzz_sim -> main).",
+          "Lab 3: Verify .gitignore hides sensor.o and app.out, and trace history with git log --follow."
+        ],
+        kpis: [
+          { label: "Lab 1 · GCC", value: "3 error cases", sub: "/tmp/err_lab.c" },
+          { label: "Lab 2 · GDB", value: "3 bt frames", sub: "break if i == 15" },
+          { label: "Lab 3 · Git", value: "3 commits", sub: "/tmp/git-lab" }
+        ],
+        legend: ["GCC diagnostics", "GDB stack frames", "Clean Git repo"],
+        quiz: [
+          {
+            prompt: "Each .c file compiles to .o cleanly, but combining them fails with `undefined reference to 'sensor_read'`. Which GCC stage failed?",
+            options: [
+              "Stage 1 — Preprocessing (-E)",
+              "Stage 3 — Assembly (-c)",
+              "Stage 4 — Linking (Link / -o)"
+            ],
+            correctIndex: 2,
+            explain: "Stage 3 (-c) leaves external calls unresolved; Stage 4 (the linker ld) merges object files and resolves symbol addresses, reporting undefined reference if missing."
+          },
+          {
+            prompt: "In GDB, execution is paused on a call to `classify_tick(i)`. Which command enters the function body to trace it line by line?",
+            options: [
+              "next (n)",
+              "step (s)",
+              "finish"
+            ],
+            correctIndex: 1,
+            explain: "step (s) steps into the called function; next (n) steps over it; finish runs until the current function returns."
+          },
+          {
+            prompt: "You accidentally ran `git add demo.c` before committing. Which command unstages `demo.c` while keeping your edits on disk?",
+            options: [
+              "git restore --staged demo.c",
+              "git restore demo.c",
+              "git add -A"
+            ],
+            correctIndex: 0,
+            explain: "git restore --staged removes the file from the Staging Area without touching the Working Tree; git restore demo.c discards local edits."
+          }
+        ]
+      }
+    ]
   }
 };

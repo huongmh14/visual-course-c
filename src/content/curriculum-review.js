@@ -1,4 +1,5 @@
 import { createIntroLesson } from "./lesson-intro.js";
+import { createToolchainLesson } from "./lesson-toolchain.js";
 import { createBitwiseLesson } from "./lesson-bitwise.js";
 import { createPhaseACLessons } from "./lessons-c-phase-a.js";
 import { createElectronicsExtLessons } from "./lessons-electronics-ext.js";
@@ -63,6 +64,7 @@ export function applyFoundationCurriculum(course) {
   const memory = c.lessons.find(({ id }) => id === "b01-memory-types");
   c.lessons = [
     createIntroLesson(),
+    createToolchainLesson(),
     lesson("c-types-io", "Kiểu dữ liệu, biến, printf & scanf", 70,
       "Chọn kiểu theo miền giá trị, nhập và in trên PC, rồi tách phép tính thành hàm dùng được với dữ liệu cảm biến.", [
       richStep({

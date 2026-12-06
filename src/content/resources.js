@@ -12,6 +12,11 @@
       read(beej + "index.html", "Beej’s Guide to C — Introduction", "Đọc phần mở đầu để nắm cách biên dịch và phong cách học thực hành trên terminal.", "Read the introduction to understand compiling and practicing on the command line."),
       read("https://www.st.com/resource/en/datasheet/stm32f103c8.pdf", "STM32F103C8 Datasheet (Overview)", "Lướt qua mục Memory Mapping và Electrical Characteristics để thấy code C gắn với phần cứng thật thế nào.", "Skim Memory Mapping and Electrical Characteristics to connect C code with physical hardware.")
     ],
+    "c-toolchain-gdb-git": [
+      lab("01-git-github-debug", "Embedded-C · 01-git-github-debug", "Làm trọn bộ đề 100 điểm về 4 giai đoạn GCC, đọc lỗi file:line:col, debug vòng lặp bằng GDB và quy trình Git sạch.", "Complete the 100-point module on the 4 GCC stages, reading file:line:col diagnostics, GDB loop debugging, and clean Git workflows."),
+      read("https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html", "GCC Manual — Warning Options", "Tra cứu ý nghĩa các cờ -Wall, -Wextra, -Wpedantic, -Werror và -Wshadow khi biên dịch C nhúng.", "Look up -Wall, -Wextra, -Wpedantic, -Werror, and -Wshadow for strict embedded C builds."),
+      read("https://git-scm.com/book/en/v2", "Pro Git — Official Book", "Ôn các thao tác Working Tree, Staging Area, git restore, git mv và .gitignore.", "Review Working Tree, Staging Area, git restore, git mv, and .gitignore.")
+    ],
     "c-types-io": [
       read(beej + "variables-and-statements.html", "Beej’s Guide to C — Variables and Statements", "Đọc các mục về kiểu biến, phép tính số học và toán tử sizeof.", "Read the sections on variable types, arithmetic, and sizeof."),
       read(beej + "functions.html", "Beej’s Guide to C — Functions", "Đọc phần truyền giá trị và khai báo hàm trước khi viết hàm đổi nhiệt độ.", "Read about passing by value and function prototypes before writing the temperature function."),

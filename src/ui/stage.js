@@ -85,6 +85,7 @@ export function showUpcomingOverlay(dom, { lesson, t }) {
 }
 
 const ARCHIFY_DIAGRAMS = {
+  "c-toolchain-gdb-git": { file: "diagrams/c-firmware-pipeline.html", vi: "Luồng Firmware", en: "Firmware Pipeline" },
   "c-control-flow": { file: "diagrams/c-fsm-lifecycle.html", vi: "Vòng đời FSM", en: "FSM Lifecycle" },
   "c-callbacks-fsm": { file: "diagrams/c-fsm-lifecycle.html", vi: "Vòng đời FSM", en: "FSM Lifecycle" },
   "c-modular-makefile": { file: "diagrams/c-firmware-pipeline.html", vi: "Luồng Firmware", en: "Firmware Pipeline" },
