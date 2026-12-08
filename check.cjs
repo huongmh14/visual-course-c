@@ -64,7 +64,15 @@ function measureTextSpan(tx) {
 
 (async () => {
   const svgStub = createStubSvgRoot();
-  const { COURSES, COURSE_EN, COURSE_RELATED, COURSE_RESOURCES } = await import("./src/content/index.js");
+  const {
+    COURSES,
+    COURSE_EN,
+    COURSE_RELATED,
+    COURSE_RESOURCES,
+    PRACTICE_DECKS,
+    evaluatePracticeItem,
+    computeDeckScore
+  } = await import("./src/content/index.js");
   const { hasScene, listRegisteredScenes, renderScene } = await import("./src/engine/index.js");
   const { highlightC } = await import("./src/core/formatters.js");
   const { getArchifyDiagram } = await import("./src/ui/stage.js");
@@ -300,7 +308,69 @@ function measureTextSpan(tx) {
     assert.ok(html.includes("<svg") && html.includes("archify"), `Invalid Archify output: ${f}`);
   }
 
+  // Verify Practice & Assessment Decks (Day 01 & Day 02)
+  assert.ok(Array.isArray(PRACTICE_DECKS) && PRACTICE_DECKS.length >= 2, "Expected at least 2 practice decks");
+  assert.equal(new Set(PRACTICE_DECKS.map((d) => d.id)).size, PRACTICE_DECKS.length, "Duplicate practice deck id");
+  let practiceItemCount = 0;
+  for (const deck of PRACTICE_DECKS) {
+    assert.ok(Array.isArray(deck.title) && deck.title.length === 2 && deck.title.every(Boolean), deck.id);
+    assert.ok(Array.isArray(deck.subtitle) && deck.subtitle.length === 2 && deck.subtitle.every(Boolean), deck.id);
+    assert.ok(ready.some((l) => l.id === deck.lessonId), `Unknown deck lessonId: ${deck.lessonId}`);
+    assert.equal(new Set(deck.items.map((i) => i.id)).size, deck.items.length, `Duplicate item id in ${deck.id}`);
+
+    const types = new Set(deck.items.map((i) => i.type));
+    assert.ok(types.has("mcq") && types.has("short") && types.has("code"), `Deck ${deck.id} must cover mcq, short, and code`);
+
+    const perfectAnswers = {};
+    for (const item of deck.items) {
+      practiceItemCount += 1;
+      assert.ok(item.points > 0, `Invalid points in ${item.id}`);
+      assert.ok(Array.isArray(item.prompt) && item.prompt.length === 2 && item.prompt.every(Boolean), item.id);
+      assert.ok(Array.isArray(item.explain) && item.explain.length === 2 && item.explain.every(Boolean), item.id);
+      assert.ok(Array.isArray(item.topic) && item.topic.length === 2 && item.topic.every(Boolean), item.id);
+      const revLesson = ready.find((l) => l.id === item.reviewLink?.lessonId);
+      assert.ok(revLesson && revLesson.steps[item.reviewLink.stepIndex], `Invalid reviewLink in ${item.id}`);
+
+      const key = `${deck.id}:${item.id}`;
+      if (item.type === "mcq") {
+        assert.ok(item.options.length >= 3 && item.options[item.correctIndex], item.id);
+        assert.ok(item.options.every((opt) => Array.isArray(opt) && opt.length === 2 && opt.every(Boolean)), item.id);
+        perfectAnswers[key] = item.correctIndex;
+      } else if (item.type === "short") {
+        assert.ok(item.sampleAnswer && Array.isArray(item.accept) && item.accept.length >= 1, item.id);
+        assert.equal(evaluatePracticeItem(item, { value: item.sampleAnswer, submitted: true }).correct, true, `Sample answer failed for ${item.id}`);
+        perfectAnswers[key] = { value: item.sampleAnswer, submitted: true };
+      } else if (item.type === "code") {
+        assert.ok(item.template && Array.isArray(item.blanks) && item.blanks.length >= 1, item.id);
+        item.blanks.forEach((b, idx) => {
+          assert.ok(item.template.includes(`{{${idx}}}`), `Missing placeholder {{${idx}}} in ${item.id}`);
+          assert.ok(b.canonical && Array.isArray(b.accept) && b.accept.length >= 1, `Invalid blank ${idx} in ${item.id}`);
+        });
+        const canonVals = item.blanks.map((b) => b.canonical);
+        assert.equal(evaluatePracticeItem(item, { values: canonVals, submitted: true }).correct, true, `Canonical blanks failed for ${item.id}`);
+        perfectAnswers[key] = { values: canonVals, submitted: true };
+      }
+    }
+
+    const fullScore = computeDeckScore(deck, perfectAnswers);
+    assert.equal(fullScore.pct, 100, `Expected 100% for ${deck.id}`);
+    assert.equal(fullScore.tier, "master", `Expected master tier for ${deck.id}`);
+    assert.equal(fullScore.weakItems.length, 0, `Expected 0 weak items for ${deck.id}`);
+  }
+
+  // Spot-check code spacing normalization & case-sensitivity for PRIu32
+  const day02 = PRACTICE_DECKS.find((d) => d.id === "day02-stdint-overflow-fixed-point");
+  const priu32Item = day02.items.find((i) => i.id === "d2-short-priu32");
+  assert.equal(evaluatePracticeItem(priu32Item, { value: "PRIu32", submitted: true }).correct, true);
+  assert.equal(evaluatePracticeItem(priu32Item, { value: "priu32", submitted: true }).correct, false);
+  const timeoutItem = day02.items.find((i) => i.id === "d2-code-timeout-printf");
+  assert.equal(
+    evaluatePracticeItem(timeoutItem, { values: ["now-start", "PRIu32", "PRIx8"], submitted: true }).correct,
+    true,
+    "Code blank matcher should ignore optional spaces around operators"
+  );
+
   console.log(
-    `Verified ${ready.length} bilingual lessons, ${listRegisteredScenes().length} registered scenes (${renderedCount} rendered SVG checks clean), ${archifyFiles.length} Archify diagrams, search index, resource coverage, and 4 CSV datasets.`
+    `Verified ${ready.length} bilingual lessons, ${PRACTICE_DECKS.length} practice decks (${practiceItemCount} exercises), ${listRegisteredScenes().length} registered scenes (${renderedCount} rendered SVG checks clean), ${archifyFiles.length} Archify diagrams, search index, resource coverage, and 4 CSV datasets.`
   );
 })();

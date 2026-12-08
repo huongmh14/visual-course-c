@@ -4,6 +4,7 @@ import { createSearchIndex } from "./core/search-index.js";
 import {
   COURSE_RELATED,
   COURSE_RESOURCES,
+  PRACTICE_DECKS,
   createDomLocalizer,
   getCourse,
   getReadyLessons,
@@ -29,6 +30,7 @@ import {
   renderRelatedLinks,
   renderResources
 } from "./ui/narrative.js";
+import { renderPracticeArena, buildPracticeReportMarkdown } from "./ui/practice.js";
 import { createSearchModal } from "./ui/search-modal.js";
 
 const el = {
@@ -99,6 +101,9 @@ const el = {
   resourcesPanel: document.getElementById("lesson-resources"),
   resourceList: document.getElementById("resource-list"),
   resourceJump: document.getElementById("resource-jump"),
+  learnWorkspace: document.getElementById("learn-workspace"),
+  practiceView: document.getElementById("practice-view"),
+  learnBtn: document.querySelector('[data-mode="learn"]'),
   practiceBtn: document.querySelector('[data-mode="practice"]')
 };
 
@@ -114,6 +119,10 @@ const initialSnapshot = loadPersistedSnapshot(
     completedLessons: [],
     quizAnswers: {},
     openAnswers: {},
+    practiceAnswers: {},
+    activePracticeDeckId: PRACTICE_DECKS[0].id,
+    practiceFilter: "all",
+    mode: "learn",
     progressExpanded: false
   },
   initialReadyIds
@@ -197,6 +206,102 @@ function syncLanguageDom(lang) {
 
 function render(state) {
   el.html.setAttribute("data-theme", state.theme);
+  const isPractice = state.mode === "practice";
+  el.learnWorkspace.classList.toggle("hidden", isPractice);
+  el.practiceView.classList.toggle("hidden", !isPractice);
+  el.learnBtn.classList.toggle("active", !isPractice);
+  el.practiceBtn.classList.toggle("active", isPractice);
+
+  if (isPractice) {
+    renderPracticeArena(el.practiceView, {
+      decks: PRACTICE_DECKS,
+      activeDeckId: state.activePracticeDeckId,
+      activeFilter: state.practiceFilter,
+      answersMap: state.practiceAnswers,
+      lang: state.lang,
+      t,
+      onSelectDeck(deckId) {
+        store.setState({ activePracticeDeckId: deckId, practiceFilter: "all" });
+      },
+      onSelectFilter(filterId) {
+        store.setState({ practiceFilter: filterId }, { persist: false });
+      },
+      onAnswerMcq(key, optionIndex) {
+        const prev = store.getState().practiceAnswers;
+        store.setState({ practiceAnswers: { ...prev, [key]: optionIndex } });
+      },
+      onUpdateShort(key, value) {
+        const prev = store.getState().practiceAnswers;
+        const cur = prev[key] && typeof prev[key] === "object" ? prev[key] : {};
+        store.setState(
+          { practiceAnswers: { ...prev, [key]: { ...cur, value } } },
+          { persist: true, notify: false }
+        );
+      },
+      onSubmitShort(key, value) {
+        const prev = store.getState().practiceAnswers;
+        store.setState({
+          practiceAnswers: { ...prev, [key]: { value, submitted: true } }
+        });
+      },
+      onUpdateCodeBlank(key, blankIdx, value) {
+        const prev = store.getState().practiceAnswers;
+        const cur = prev[key] && typeof prev[key] === "object" ? prev[key] : {};
+        const nextValues = Array.isArray(cur.values) ? [...cur.values] : [];
+        nextValues[blankIdx] = value;
+        store.setState(
+          { practiceAnswers: { ...prev, [key]: { ...cur, values: nextValues } } },
+          { persist: true, notify: false }
+        );
+      },
+      onSubmitCode(key) {
+        const prev = store.getState().practiceAnswers;
+        const cur = prev[key] && typeof prev[key] === "object" ? prev[key] : {};
+        const nextValues = Array.isArray(cur.values) ? [...cur.values] : [];
+        store.setState({
+          practiceAnswers: { ...prev, [key]: { values: nextValues, submitted: true } }
+        });
+      },
+      onResetDeck(deck) {
+        const prev = { ...store.getState().practiceAnswers };
+        const prefix = `${deck.id}:`;
+        Object.keys(prev).forEach((k) => {
+          if (k.startsWith(prefix)) delete prev[k];
+        });
+        store.setState({ practiceAnswers: prev });
+        toaster.show(
+          t("Đã đặt lại toàn bộ câu trả lời của bộ này.", "Reset all answers in this deck.")
+        );
+      },
+      async onCopyReport(deck) {
+        const s = store.getState();
+        const md = buildPracticeReportMarkdown(deck, s.practiceAnswers, s.lang, t);
+        try {
+          await navigator.clipboard.writeText(md);
+          toaster.show(
+            t("Đã sao chép báo cáo đánh giá (.md)!", "Copied assessment report (.md)!")
+          );
+        } catch {
+          toaster.show(
+            t("Không thể tự sao chép; hãy thử lại.", "Copy failed; please try again.")
+          );
+        }
+      },
+      onJumpReview(targetLessonId, targetStepIndex) {
+        el.upcomingOverlay.classList.add("hidden");
+        store.setState({ mode: "learn" }, { persist: false, notify: false });
+        navigateTo(targetLessonId, targetStepIndex);
+        toaster.show(
+          t(
+            `Đã chuyển về bài học để ôn lại bước ${targetStepIndex + 1}.`,
+            `Jumped to lesson step ${targetStepIndex + 1} for review.`
+          )
+        );
+      }
+    });
+    return;
+  }
+
   const course = getCourse(state.lang);
   const availableLessons = getReadyLessons(course);
   const { mod, lesson } = getLessonById(course, state.activeLessonId);
@@ -349,6 +454,9 @@ const searchModal = createSearchModal(el, {
     return { lang: s.lang, course: getCourse(s.lang), t };
   },
   onSelectHit(hit) {
+    if (store.getState().mode === "practice") {
+      store.setState({ mode: "learn" }, { persist: false, notify: false });
+    }
     if (hit.kind === "step") {
       el.upcomingOverlay.classList.add("hidden");
       navigateTo(hit.lesson.id, hit.stepIndex);
@@ -455,16 +563,33 @@ function bindEvents() {
 
   el.resourceJump.addEventListener("click", (e) => {
     e.preventDefault();
+    if (store.getState().mode === "practice") {
+      store.setState({ mode: "learn" }, { persist: false });
+    }
     el.resourcesPanel.open = true;
     el.resourcesPanel.querySelector("summary").focus({ preventScroll: true });
     el.resourcesPanel.scrollIntoView({ block: "start" });
   });
 
+  el.learnBtn.addEventListener("click", () => {
+    store.setState({ mode: "learn" }, { persist: false });
+  });
+
   el.practiceBtn.addEventListener("click", () => {
+    closeMobileSidebar();
     el.upcomingOverlay.classList.add("hidden");
     const s = store.getState();
-    const { lesson } = getLessonById(getCourse(s.lang), s.activeLessonId);
-    navigateTo(lesson.id, lesson.steps.length - 1);
+    let deckId = s.activePracticeDeckId;
+    if (s.activeLessonId === "c-toolchain-gdb-git") {
+      deckId = "day01-toolchain-gdb-git";
+    } else if (
+      s.activeLessonId === "c-types-io" ||
+      s.activeLessonId === "b01-memory-types" ||
+      s.activeLessonId === "c-operators-conversions"
+    ) {
+      deckId = "day02-stdint-overflow-fixed-point";
+    }
+    store.setState({ mode: "practice", activePracticeDeckId: deckId });
   });
 
   narrowDiagram.addEventListener("change", () => {
@@ -490,6 +615,7 @@ function bindEvents() {
     if (e.target.closest("input, textarea, select")) return;
 
     const s = store.getState();
+    if (s.mode === "practice") return;
     const { lesson } = getLessonById(getCourse(s.lang), s.activeLessonId);
     if (e.key === "ArrowRight" && s.activeStepIndex < lesson.steps.length - 1) {
       navigateTo(lesson.id, s.activeStepIndex + 1);

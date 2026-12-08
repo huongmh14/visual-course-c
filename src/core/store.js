@@ -52,6 +52,12 @@ export function loadPersistedSnapshot(defaults, availableLessonIds, storageKey =
   if (saved.openAnswers && typeof saved.openAnswers === "object") {
     next.openAnswers = saved.openAnswers;
   }
+  if (saved.practiceAnswers && typeof saved.practiceAnswers === "object") {
+    next.practiceAnswers = saved.practiceAnswers;
+  }
+  if (typeof saved.activePracticeDeckId === "string" && saved.activePracticeDeckId) {
+    next.activePracticeDeckId = saved.activePracticeDeckId;
+  }
   return next;
 }
 
@@ -68,7 +74,9 @@ export function createStore(initialState, storageKey = STORAGE_KEY) {
       visitedSteps: s.visitedSteps,
       completedLessons: s.completedLessons,
       quizAnswers: s.quizAnswers,
-      openAnswers: s.openAnswers
+      openAnswers: s.openAnswers,
+      practiceAnswers: s.practiceAnswers,
+      activePracticeDeckId: s.activePracticeDeckId
     });
   }
 
