@@ -124,6 +124,17 @@ export function computeDeckScore(deck, answersMap = {}) {
   };
 }
 
+export function getUnitItems(deck, unit) {
+  if (!deck || !unit) return [];
+  const byId = new Map(deck.items.map((item) => [item.id, item]));
+  return unit.itemIds.map((id) => byId.get(id)).filter(Boolean);
+}
+
+export function computeUnitScore(deck, unit, answersMap = {}) {
+  const items = getUnitItems(deck, unit);
+  return computeDeckScore({ id: deck.id, items }, answersMap);
+}
+
 export const PRACTICE_DECKS = [
   {
     id: "day01-toolchain-gdb-git",
@@ -137,6 +148,199 @@ export const PRACTICE_DECKS = [
     subtitle: [
       "Trắc nghiệm tình huống, gõ lệnh CLI/GDB/Git và sửa lỗi biên dịch kinh điển từ bộ 01-git-github-debug.",
       "Scenario MCQs, CLI/GDB/Git short answers, and classic compiler/debug fixes from 01-git-github-debug."
+    ],
+    units: [
+      {
+        id: "u01-1-gcc",
+        code: "01.1",
+        title: ["4 giai đoạn GCC & Cờ cảnh báo", "4 GCC Stages & Warning Flags"],
+        goal: [
+          "Phân biệt -E / -S / -c / linker, đọc đúng lỗi file:line:col và làm chủ -std=c17 -Wpedantic -Werror.",
+          "Distinguish -E / -S / -c / linker, read file:line:col diagnostics, and master -std=c17 -Wpedantic -Werror."
+        ],
+        itemIds: ["d1-mcq-stages", "d1-short-gcc-c", "d1-mcq-pedantic", "d1-mcq-linecol"],
+        chain: {
+          prev: null,
+          next: {
+            deckId: "day01-toolchain-gdb-git",
+            unitId: "u01-2-gdb",
+            label: ["01.2 Debug thực chiến với GDB", "01.2 Practical GDB Debugging"]
+          }
+        },
+        connections: [
+          {
+            kind: "lesson",
+            lessonId: "c-toolchain-gdb-git",
+            stepIndex: 0,
+            badge: ["Bài 01 · Bước 1–2", "Lesson 01 · Steps 1–2"],
+            title: ["4 bước GCC & Bật cảnh báo chặt", "4 GCC Stages & Strict Warnings"],
+            why: [
+              "Ôn lại sơ đồ tiền xử lý → biên dịch → hợp dịch → liên kết trước khi sửa lỗi.",
+              "Review the preprocess → compile → assemble → link pipeline before fixing errors."
+            ]
+          },
+          {
+            kind: "practice",
+            targetDeckId: "day02-stdint-overflow-fixed-point",
+            targetUnitId: "u02-3-fixedpoint-io",
+            badge: ["Kết nối → 02.3", "Bridge → 02.3"],
+            title: ["Tại sao -Wformat -Werror bắt printf uint32_t?", "Why -Wformat -Werror catches uint32_t printf"],
+            why: [
+              "Cờ -Wall -Werror bạn luyện ở đây chính là chốt chặn bắt sai đặc tả printf khi port sang ARM Cortex-M ở Bài 02.",
+              "The -Wall -Werror flags practiced here are what catch mismatched printf specifiers when porting to ARM Cortex-M in Lesson 02."
+            ]
+          },
+          {
+            kind: "lesson",
+            lessonId: "c-modular-makefile",
+            stepIndex: 1,
+            badge: ["Bài 07 · Bước 2", "Lesson 07 · Step 2"],
+            title: ["Chia nhiều tệp .c/.h & Makefile", "Multi-file .c/.h & Makefile"],
+            why: [
+              "Hiểu gcc -c tạo sensor.o giúp bạn làm chủ quy tắc build từng tệp trong Makefile.",
+              "Understanding gcc -c creating sensor.o prepares you for incremental Makefile builds."
+            ]
+          }
+        ]
+      },
+      {
+        id: "u01-2-gdb",
+        code: "01.2",
+        title: ["Debug thực chiến với GDB", "Practical GDB Debugging"],
+        goal: [
+          "Hiểu vai trò -g và lý do cấm -DNDEBUG, dùng thành thạo step/next/continue và conditional breakpoint.",
+          "Understand -g and why -DNDEBUG is banned; master step/next/continue and conditional breakpoints."
+        ],
+        itemIds: ["d1-mcq-ndebug", "d1-mcq-gdb-nav", "d1-short-gdb-cond"],
+        chain: {
+          prev: {
+            deckId: "day01-toolchain-gdb-git",
+            unitId: "u01-1-gcc",
+            label: ["01.1 4 giai đoạn GCC", "01.1 4 GCC Stages"]
+          },
+          next: {
+            deckId: "day01-toolchain-gdb-git",
+            unitId: "u01-3-git",
+            label: ["01.3 Quy trình Git sạch", "01.3 Clean Git Workflow"]
+          }
+        },
+        connections: [
+          {
+            kind: "lesson",
+            lessonId: "c-toolchain-gdb-git",
+            stepIndex: 2,
+            badge: ["Bài 01 · Bước 3", "Lesson 01 · Step 3"],
+            title: ["Gỡ lỗi với GDB: break, step, print, bt", "Debugging with GDB: break, step, print, bt"],
+            why: [
+              "Xem lại mô phỏng Call Stack 3 tầng khi dừng tại conditional breakpoint.",
+              "Revisit the 3-frame Call Stack visualization when pausing at a conditional breakpoint."
+            ]
+          },
+          {
+            kind: "practice",
+            targetDeckId: "day02-stdint-overflow-fixed-point",
+            targetUnitId: "u02-2-overflow-tick",
+            badge: ["Kết nối → 02.2", "Bridge → 02.2"],
+            title: ["Dùng GDB soi quay vòng tick_ms & tràn số", "Use GDB to inspect tick_ms wrap & overflow"],
+            why: [
+              "Khi học quay vòng uint32_t ở 02.2, bạn dùng chính print/x trong GDB và assert (không -DNDEBUG) để kiểm chứng biên.",
+              "In 02.2, you use GDB print/x and assert (without -DNDEBUG) to verify 32-bit rollover edges."
+            ]
+          }
+        ]
+      },
+      {
+        id: "u01-3-git",
+        code: "01.3",
+        title: ["Quy trình Git sạch & .gitignore", "Clean Git Workflow & .gitignore"],
+        goal: [
+          "Tránh đưa tệp build (.o/.elf/.exe) lên repo, theo dõi lịch sử xuyên qua lần đổi tên và gỡ tệp đã lỡ commit.",
+          "Keep build artifacts (.o/.elf/.exe) out of Git, trace rename history, and untrack committed binaries."
+        ],
+        itemIds: ["d1-mcq-git-mv", "d1-short-git-follow", "d1-short-git-rm-cached"],
+        chain: {
+          prev: {
+            deckId: "day01-toolchain-gdb-git",
+            unitId: "u01-2-gdb",
+            label: ["01.2 Debug với GDB", "01.2 GDB Debugging"]
+          },
+          next: {
+            deckId: "day01-toolchain-gdb-git",
+            unitId: "u01-4-lab",
+            label: ["01.4 Lab tổng hợp Bài 01", "01.4 Lesson 01 Synthesis Lab"]
+          }
+        },
+        connections: [
+          {
+            kind: "lesson",
+            lessonId: "c-toolchain-gdb-git",
+            stepIndex: 3,
+            badge: ["Bài 01 · Bước 4", "Lesson 01 · Step 4"],
+            title: ["Git sạch cho dự án C/STM32", "Clean Git for C/STM32 Projects"],
+            why: [
+              "Ôn lại luồng Working Tree → Staging → Commit và cơ chế phát hiện rename theo độ giống nội dung.",
+              "Review Working Tree → Staging → Commit and content-similarity rename detection."
+            ]
+          },
+          {
+            kind: "practice",
+            targetDeckId: "day01-toolchain-gdb-git",
+            targetUnitId: "u01-4-lab",
+            badge: ["Thực chiến → 01.4", "Hands-on → 01.4"],
+            title: ["Áp dụng .gitignore & GDB trong Lab 01.4", "Apply .gitignore & GDB in Lab 01.4"],
+            why: [
+              "Chuyển sang bài điền code để thực hành trực tiếp .gitignore STM32 và lệnh GDB 3 tầng.",
+              "Move to fill-in-code exercises to apply STM32 .gitignore and 3-frame GDB commands."
+            ]
+          }
+        ]
+      },
+      {
+        id: "u01-4-lab",
+        code: "01.4",
+        title: ["Lab tổng hợp & Cầu nối sang Bài 02", "Synthesis Lab & Bridge to Lesson 02"],
+        goal: [
+          "Điền code sửa 3 lỗi GCC, viết guard chống NULL trong FizzBuzz, phiên GDB 3 tầng và nối sang kiểu dữ liệu Bài 02.",
+          "Fix 3 GCC bugs, write NULL-safe FizzBuzz guards, complete a 3-frame GDB session, and bridge into Lesson 02 types."
+        ],
+        itemIds: ["d1-code-fix-3-bugs", "d1-code-fizzbuzz-guard", "d1-code-gdb-gitignore", "d1-mcq-bridge-wformat"],
+        chain: {
+          prev: {
+            deckId: "day01-toolchain-gdb-git",
+            unitId: "u01-3-git",
+            label: ["01.3 Quy trình Git sạch", "01.3 Clean Git"]
+          },
+          next: {
+            deckId: "day02-stdint-overflow-fixed-point",
+            unitId: "u02-1-stdint",
+            label: ["02.1 <stdint.h> & Miền vật lý", "02.1 <stdint.h> & Physical Ranges"]
+          }
+        },
+        connections: [
+          {
+            kind: "lesson",
+            lessonId: "c-toolchain-gdb-git",
+            stepIndex: 4,
+            badge: ["Bài 01 · Bước 5 (LAB)", "Lesson 01 · Step 5 (LAB)"],
+            title: ["Khung 6 bước & Bài thực hành ngày 01", "6-Step Framework & Day 01 Lab"],
+            why: [
+              "Đối chiếu hợp đồng tick_classify & run_fizzbuzz_sim với bài tập gốc 04_practice_exercises.md.",
+              "Compare tick_classify & run_fizzbuzz_sim contracts against 04_practice_exercises.md."
+            ]
+          },
+          {
+            kind: "practice",
+            targetDeckId: "day02-stdint-overflow-fixed-point",
+            targetUnitId: "u02-1-stdint",
+            badge: ["Sang Bài 02 → 02.1", "Next Lesson → 02.1"],
+            title: ["<stdint.h> & Chọn kiểu từ miền vật lý", "<stdint.h> & Physical Range Types"],
+            why: [
+              "Sau khi nắm vững GCC/GDB/Git, bước tiếp theo là chọn đúng độ rộng bit và chống tràn số trên MCU.",
+              "With GCC/GDB/Git solid, the next step is choosing exact bit widths and preventing MCU overflow."
+            ]
+          }
+        ]
+      }
     ],
     items: [
       // === MCQ ===
@@ -586,6 +790,30 @@ bool run_fizzbuzz_sim(uint32_t limit, uint32_t *out_cnt) {
           "`step` đưa con trỏ vào bên trong `tick_classify`, còn `bt` (`backtrace`) cho thấy toàn bộ chuỗi gọi từ `main` xuống — cực kỳ hữu ích khi truy vết HardFault hoặc lỗi logic sâu nhiều tầng.",
           "`step` enters `tick_classify`, and `bt` (`backtrace`) prints the entire call chain from `main` — indispensable when tracing deep bugs or MCU HardFaults."
         ]
+      },
+      {
+        id: "d1-mcq-bridge-wformat",
+        type: "mcq",
+        difficulty: "classic",
+        points: 10,
+        topic: ["Kết nối Bài 01 ↔ Bài 02: -Wformat -Werror & uint32_t", "Bridge L01 ↔ L02: -Wformat -Werror & uint32_t"],
+        reviewLink: { lessonId: "c-types-io", stepIndex: 2 },
+        codeSnippet: "/* Bien dich cho ARM Cortex-M voi -Wall -Werror */\nuint32_t tick = 50000U;\nprintf(\"tick=%u\\n\", tick);",
+        prompt: [
+          "**Câu hỏi kết nối Bài 01 ↔ Bài 02:** Đoạn mã trên biên dịch sạch trên PC x86-64 nhưng báo lỗi `-Wformat` dưới `-Werror` khi chuyển sang ARM Cortex-M. Kết hợp kiến thức cờ cảnh báo (Bài 01) và `<inttypes.h>` (Bài 02), cách xử lý đúng chuẩn là gì?",
+          "**Bridge L01 ↔ L02:** This compiles on x86-64 but fails `-Wformat` under `-Werror` on ARM Cortex-M. Combining warning flags (L01) and `<inttypes.h>` (L02), what is the proper fix?"
+        ],
+        options: [
+          ["Tắt `-Werror` khi biên dịch cho ARM để bỏ qua cảnh báo", "Remove `-Werror` on ARM builds to ignore the warning"],
+          ["Giữ nguyên `-Wall -Werror` và đổi đặc tả sang `printf(\"tick=%\" PRIu32 \"\\n\", tick);` với `#include <inttypes.h>`", "Keep `-Wall -Werror` and switch to `printf(\"tick=%\" PRIu32 \"\\n\", tick);` with `#include <inttypes.h>`"],
+          ["Đổi `uint32_t` về `int` để `%d` lúc nào cũng khớp", "Change `uint32_t` back to `int` so `%d` always matches"],
+          ["Thêm `-DNDEBUG` để tắt kiểm tra định dạng của `printf`", "Add `-DNDEBUG` to disable `printf` format checks"]
+        ],
+        correctIndex: 1,
+        explain: [
+          "Đây là mối nối sống còn giữa Bài 01 và Bài 02: `-Wall -Werror` (Bài 01) giúp phát hiện ngay `uint32_t` trên ARM là `unsigned long` (`%lu`) chứ không phải `unsigned int` (`%u`). Không bao giờ tắt `-Werror` — hãy dùng `PRIu32` từ `<inttypes.h>` (Bài 02) để code chạy sạch trên mọi chip!",
+          "This is the vital link between L01 and L02: `-Wall -Werror` (L01) catches that `uint32_t` on ARM is `unsigned long` (`%lu`), not `unsigned int` (`%u`). Never silence `-Werror` — use `PRIu32` from `<inttypes.h>` (L02) for portable builds!"
+        ]
       }
     ]
   },
@@ -605,6 +833,221 @@ bool run_fizzbuzz_sim(uint32_t limit, uint32_t *out_cnt) {
     subtitle: [
       "Các bài kinh điển nhúng: quay vòng tick_ms 49.7 ngày, trung bình ADC 12-bit, đổi °C→°F không float, và BMS µAh chống tràn int32_t.",
       "Classic embedded problems: 49.7-day tick_ms wrap, 12-bit ADC rounding, integer °C→°F, and BMS µAh without int32_t overflow."
+    ],
+    units: [
+      {
+        id: "u02-1-stdint",
+        code: "02.1",
+        title: ["<stdint.h> & Miền vật lý MCU", "<stdint.h> & MCU Physical Ranges"],
+        goal: [
+          "Chọn đúng kiểu có độ rộng bit cố định từ dải vật lý, tính ngưỡng tràn accumulator trên MCU 16-bit & 32-bit.",
+          "Pick exact-width types from physical ranges and calculate accumulator overflow thresholds on 16/32-bit MCUs."
+        ],
+        itemIds: ["d2-mcq-portability", "d2-mcq-physical-range", "d2-short-bms-sum", "d2-short-adc-samples"],
+        chain: {
+          prev: {
+            deckId: "day01-toolchain-gdb-git",
+            unitId: "u01-4-lab",
+            label: ["01.4 Lab tổng hợp Bài 01", "01.4 Lesson 01 Lab"]
+          },
+          next: {
+            deckId: "day02-stdint-overflow-fixed-point",
+            unitId: "u02-2-overflow-tick",
+            label: ["02.2 Tràn số, UB & tick_ms", "02.2 Overflow, UB & tick_ms"]
+          }
+        },
+        connections: [
+          {
+            kind: "lesson",
+            lessonId: "b01-memory-types",
+            stepIndex: 2,
+            badge: ["Bài 05 · Bước 3", "Lesson 05 · Step 3"],
+            title: ["Kiểu dữ liệu kích thước cố định & SRAM", "Fixed-Width Types & SRAM Layout"],
+            why: [
+              "Xem trực quan số byte chiếm dụng trong SRAM và lý do không dùng int/long trần trên MCU.",
+              "Visualize SRAM byte widths and why raw int/long breaks MCU portability."
+            ]
+          },
+          {
+            kind: "practice",
+            targetDeckId: "day02-stdint-overflow-fixed-point",
+            targetUnitId: "u02-4-lab-bms",
+            badge: ["Áp dụng → 02.4", "Apply → 02.4"],
+            title: ["Viết avg4_u12 & bms_charge_uah_step", "Code avg4_u12 & bms_charge_uah_step"],
+            why: [
+              "Các con số ngưỡng 16 mẫu ADC và 134,400 mV ở đây sẽ dùng trực tiếp khi cài đặt 3 hàm kinh điển ở 02.4.",
+              "The 16-sample ADC limit and 134,400 mV BMS sum directly guide the classic functions in 02.4."
+            ]
+          }
+        ]
+      },
+      {
+        id: "u02-2-overflow-tick",
+        code: "02.2",
+        title: ["Tràn số, UB & Quay vòng tick_ms", "Overflow, UB & tick_ms Rollover"],
+        goal: [
+          "Phân biệt tràn unsigned (modulo 2^N) vs tràn signed (UB), bẫy tích trung gian 16-bit và timeout quay vòng 49.7 ngày.",
+          "Separate unsigned wrap (mod 2^N) from signed UB, 16-bit intermediate overflow, and 49.7-day tick_ms rollover."
+        ],
+        itemIds: ["d2-mcq-signed-ub", "d2-mcq-tick-wrap", "d2-short-tick-diff", "d2-mcq-intermediate"],
+        chain: {
+          prev: {
+            deckId: "day02-stdint-overflow-fixed-point",
+            unitId: "u02-1-stdint",
+            label: ["02.1 <stdint.h> & Miền vật lý", "02.1 <stdint.h> & Ranges"]
+          },
+          next: {
+            deckId: "day02-stdint-overflow-fixed-point",
+            unitId: "u02-3-fixedpoint-io",
+            label: ["02.3 Fixed-point & <inttypes.h>", "02.3 Fixed-point & <inttypes.h>"]
+          }
+        },
+        connections: [
+          {
+            kind: "lesson",
+            lessonId: "b01-memory-types",
+            stepIndex: 5,
+            badge: ["Bài 05 · Bước 6", "Lesson 05 · Step 6"],
+            title: ["Vòng tròn Modulo & Quay vòng 49.7 ngày", "Modulo Ring & 49.7-Day Rollover"],
+            why: [
+              "Xem sơ đồ vòng tròn uint32_t để thấy vì sao (uint32_t)(now - start) luôn đúng qua mốc 0xFFFFFFFF.",
+              "Inspect the uint32_t ring diagram to see why (uint32_t)(now - start) stays exact across 0xFFFFFFFF."
+            ]
+          },
+          {
+            kind: "lesson",
+            lessonId: "c-operators-conversions",
+            stepIndex: 1,
+            badge: ["Bài 03 · Bước 2–3", "Lesson 03 · Steps 2–3"],
+            title: ["Chuyển kiểu ngầm & Bẫy Signed/Unsigned", "Implicit Conversions & Signed/Unsigned Traps"],
+            why: [
+              "Nối thẳng sang Bài 03 về Integer Promotion để hiểu sâu hơn vì sao biểu thức 16-bit bị tràn trước khi gán.",
+              "Connects directly to Lesson 03 on Integer Promotion and intermediate overflow."
+            ]
+          },
+          {
+            kind: "practice",
+            targetDeckId: "day01-toolchain-gdb-git",
+            targetUnitId: "u01-2-gdb",
+            badge: ["Liên kết ← 01.2", "Link ← 01.2"],
+            title: ["Ôn lại GDB & cấm -DNDEBUG", "Review GDB & Never -DNDEBUG"],
+            why: [
+              "Dùng GDB + UBSan (-fsanitize=undefined) từ Bài 01 để phát hiện ngay UB tràn số có dấu lúc chạy.",
+              "Use GDB + UBSan (-fsanitize=undefined) from L01 to catch signed overflow UB at runtime."
+            ]
+          }
+        ]
+      },
+      {
+        id: "u02-3-fixedpoint-io",
+        code: "02.3",
+        title: ["Fixed-point, Float & <inttypes.h>", "Fixed-point, Float & <inttypes.h>"],
+        goal: [
+          "Tránh bẫy float ==, chọn fixed-point trên MCU không FPU, phân biệt /4095 vs >>12, const Flash và printf khả chuyển.",
+          "Avoid float == traps, choose fixed-point on FPU-less MCUs, compare /4095 vs >>12, const Flash, and portable printf."
+        ],
+        itemIds: ["d2-mcq-float-trap", "d2-mcq-adc-const", "d2-short-priu32", "d2-code-timeout-printf"],
+        chain: {
+          prev: {
+            deckId: "day02-stdint-overflow-fixed-point",
+            unitId: "u02-2-overflow-tick",
+            label: ["02.2 Tràn số & tick_ms", "02.2 Overflow & tick_ms"]
+          },
+          next: {
+            deckId: "day02-stdint-overflow-fixed-point",
+            unitId: "u02-4-lab-bms",
+            label: ["02.4 Lab kinh điển: ADC, °C→°F & BMS", "02.4 Classic Lab: ADC, °C→°F & BMS"]
+          }
+        },
+        connections: [
+          {
+            kind: "lesson",
+            lessonId: "c-types-io",
+            stepIndex: 2,
+            badge: ["Bài 02 · Bước 3", "Lesson 02 · Step 3"],
+            title: ["printf khả chuyển với <inttypes.h>", "Portable printf with <inttypes.h>"],
+            why: [
+              "Xem lại bảng macro PRIu32, PRId16, PRIx8 giúp sạch cảnh báo -Wformat trên cả PC và STM32.",
+              "Review PRIu32, PRId16, PRIx8 macros for warning-free -Wformat across PC and STM32."
+            ]
+          },
+          {
+            kind: "lesson",
+            lessonId: "e-divider-adc",
+            stepIndex: 1,
+            badge: ["Bài 17 · Bước 2", "Lesson 17 · Step 2"],
+            title: ["ADC 12-bit & Sai số lượng tử hóa 1 LSB", "12-bit ADC & 1 LSB Quantization"],
+            why: [
+              "Kết nối sang phần Điện tử: tại sao chênh lệch giữa /4095 và >>12 xấp xỉ đúng 1 LSB (~0.8 mV ở 3.3 V).",
+              "Connects to Electronics: why /4095 vs >>12 differs by roughly 1 LSB (~0.8 mV at 3.3 V)."
+            ]
+          },
+          {
+            kind: "practice",
+            targetDeckId: "day01-toolchain-gdb-git",
+            targetUnitId: "u01-1-gcc",
+            badge: ["Liên kết ← 01.1", "Link ← 01.1"],
+            title: ["Cờ -Wall -Werror bắt sai đặc tả printf", "-Wall -Werror catching printf mismatches"],
+            why: [
+              "Ôn lại cách đọc cảnh báo [-Wformat] từ 01.1 khi biên dịch chéo.",
+              "Revisit reading [-Wformat] diagnostics from 01.1 during cross-compilation."
+            ]
+          }
+        ]
+      },
+      {
+        id: "u02-4-lab-bms",
+        code: "02.4",
+        title: ["Lab kinh điển: ADC, °C→°F & BMS µAh", "Classic Lab: ADC, °C→°F & BMS µAh"],
+        goal: [
+          "Hoàn thiện 3 hàm nhúng kinh điển không dùng float (làm tròn dương/âm, chống tràn int64_t) và nối UBSan + assert từ Bài 01.",
+          "Complete 3 classic float-free embedded functions (signed rounding, int64_t safety) and connect UBSan + assert from L01."
+        ],
+        itemIds: ["d2-code-avg4-adc", "d2-code-c-to-f", "d2-code-bms-uah", "d2-mcq-bridge-ubsan"],
+        chain: {
+          prev: {
+            deckId: "day02-stdint-overflow-fixed-point",
+            unitId: "u02-3-fixedpoint-io",
+            label: ["02.3 Fixed-point & <inttypes.h>", "02.3 Fixed-point & <inttypes.h>"]
+          },
+          next: null
+        },
+        connections: [
+          {
+            kind: "lesson",
+            lessonId: "b01-memory-types",
+            stepIndex: 6,
+            badge: ["Bài 05 · Bước 7", "Lesson 05 · Step 7"],
+            title: ["Số dấu phẩy cố định (Fixed-point)", "Fixed-point Arithmetic"],
+            why: [
+              "Ôn lại công thức làm tròn nửa ra xa 0 cho cả số âm trước khi viết c_x100_to_f_x10 và bms_charge_uah_step.",
+              "Review round-half-away-from-zero for negative numbers before coding c_x100_to_f_x10 and bms_charge_uah_step."
+            ]
+          },
+          {
+            kind: "practice",
+            targetDeckId: "day01-toolchain-gdb-git",
+            targetUnitId: "u01-2-gdb",
+            badge: ["Kết nối ← 01.2", "Bridge ← 01.2"],
+            title: ["Kiểm chứng bằng -fsanitize=undefined & assert", "Verify with -fsanitize=undefined & assert"],
+            why: [
+              "Quy trình build + UBSan + assert học ở Bài 01 là lớp bảo vệ bắt buộc để nghiệm thu các hàm chống tràn ở Bài 02.",
+              "The build + UBSan + assert workflow from L01 is the mandatory verification gate for L02 overflow-safe functions."
+            ]
+          },
+          {
+            kind: "lesson",
+            lessonId: "b02-bitwise",
+            stepIndex: 0,
+            badge: ["Bài tiếp → Bài 06", "Next → Lesson 06"],
+            title: ["Bitwise: dịch bit >> 12 & thao tác thanh ghi", "Bitwise: >> 12 Shifts & Register Ops"],
+            why: [
+              "Bước tự nhiên tiếp theo sau khi vững kiểu dữ liệu: thao tác trực tiếp từng bit trên thanh ghi vi điều khiển.",
+              "The natural next step after mastering data types: manipulating individual bits in MCU registers."
+            ]
+          }
+        ]
+      }
     ],
     items: [
       // === MCQ ===
@@ -1080,6 +1523,29 @@ void log_telemetry(uint32_t tick, int16_t temp_x100, uint8_t status) {
         explain: [
           "`(uint32_t)(now - start) >= timeout_ms` đúng ở mọi thời điểm kể cả lúc bộ đếm 32-bit vượt `0xFFFFFFFF` về `0`. Còn `PRIu32` + `PRId16` + `%02\" PRIx8` đảm bảo biên dịch sạch `-Wformat -Werror` trên cả PC x86-64 lẫn STM32.",
           "`(uint32_t)(now - start) >= timeout_ms` stays exact across the 32-bit rollover. `PRIu32`, `PRId16`, and `%02\" PRIx8` keep `-Wformat -Werror` clean across x86-64 and STM32."
+        ]
+      },
+      {
+        id: "d2-mcq-bridge-ubsan",
+        type: "mcq",
+        difficulty: "classic",
+        points: 10,
+        topic: ["Kết nối Bài 01 ↔ Bài 02: UBSan + assert & Chứng minh biên", "Bridge L01 ↔ L02: UBSan + assert & Boundary Proof"],
+        reviewLink: { lessonId: "c-toolchain-gdb-git", stepIndex: 2 },
+        prompt: [
+          "**Câu hỏi kết nối Bài 01 ↔ Bài 02:** Khi kiểm thử `bms_charge_uah_step` (Bài 02) bằng lệnh `-fsanitize=address,undefined` và `assert` (Bài 01), nếu bạn chỉ chạy các ca nhỏ (`100 ms`) mà **quên** ca biên `5000 mA × 3,600,000 ms`, UBSan có bắt được lỗi tràn `int32_t` không?",
+          "**Bridge L01 ↔ L02:** When testing `bms_charge_uah_step` (L02) with `-fsanitize=address,undefined` and `assert` (L01), if you only run small `100 ms` cases and omit the `5000 mA × 3,600,000 ms` edge case, will UBSan catch an `int32_t` overflow bug?"
+        ],
+        options: [
+          ["Có — UBSan tự phân tích tĩnh toàn bộ mọi giá trị có thể xảy ra trước khi chạy", "Yes — UBSan statically analyzes every possible input before running"],
+          ["Không — UBSan chỉ bắt được UB ở **những nhánh và giá trị thực sự được chạy**, nên phải kết hợp **chứng minh biên trung gian bằng tay** + viết `assert` cho ca cực đại `5000 × 3600000` (và không bật `-DNDEBUG`)", "No — UBSan only catches UB on **executed paths/inputs**, so you must combine **manual intermediate-bound proofs** + `assert` on the extreme `5000 × 3600000` case (without `-DNDEBUG`)"],
+          ["Có — miễn là bật thêm cờ `-g` thì UBSan kiểm tra mọi đầu vào `int16_t`", "Yes — adding `-g` makes UBSan exhaustively check all `int16_t` inputs"],
+          ["Không cần kiểm tra vì trên x86-64 phép nhân `int32_t` tự nâng lên 64-bit", "No check needed because x86-64 auto-promotes `int32_t` multiplication to 64-bit"]
+        ],
+        correctIndex: 1,
+        explain: [
+          "Đây chính là lý do khung 6 bước (Bài 01) yêu cầu **chứng minh giá trị trung gian cực đại** (Bài 02) trước khi chạy Sanitizer: UBSan là công cụ kiểm tra động (runtime), chỉ báo lỗi khi chương trình thật sự chạm tới giá trị gây tràn!",
+          "This is why the 6-step workflow (L01) requires **manual max-intermediate proof** (L02) alongside Sanitizers: UBSan is a runtime checker and only fires when an overflowing input is actually executed!"
         ]
       }
     ]

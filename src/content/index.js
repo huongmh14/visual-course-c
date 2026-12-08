@@ -2,7 +2,13 @@ import { createBaseCourse } from "./curriculum-base.js";
 import { applyFoundationCurriculum } from "./curriculum-review.js";
 import { COURSE_RESOURCES } from "./resources.js";
 import { COURSE_RELATED } from "./related.js";
-import { PRACTICE_DECKS, evaluatePracticeItem, computeDeckScore } from "./practice-decks.js";
+import {
+  PRACTICE_DECKS,
+  evaluatePracticeItem,
+  computeDeckScore,
+  computeUnitScore,
+  getUnitItems
+} from "./practice-decks.js";
 import { COURSE_EN, buildEnglishCourse, createDomLocalizer } from "./i18n/index.js";
 
 const viCourse = applyFoundationCurriculum(createBaseCourse());
@@ -20,6 +26,8 @@ export {
   PRACTICE_DECKS,
   evaluatePracticeItem,
   computeDeckScore,
+  computeUnitScore,
+  getUnitItems,
   createDomLocalizer
 };
 

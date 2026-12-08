@@ -121,7 +121,7 @@ const initialSnapshot = loadPersistedSnapshot(
     openAnswers: {},
     practiceAnswers: {},
     activePracticeDeckId: PRACTICE_DECKS[0].id,
-    practiceFilter: "all",
+    activePracticeUnitId: PRACTICE_DECKS[0].units[0].id,
     mode: "learn",
     progressExpanded: false
   },
@@ -216,15 +216,12 @@ function render(state) {
     renderPracticeArena(el.practiceView, {
       decks: PRACTICE_DECKS,
       activeDeckId: state.activePracticeDeckId,
-      activeFilter: state.practiceFilter,
+      activeUnitId: state.activePracticeUnitId,
       answersMap: state.practiceAnswers,
       lang: state.lang,
       t,
-      onSelectDeck(deckId) {
-        store.setState({ activePracticeDeckId: deckId, practiceFilter: "all" });
-      },
-      onSelectFilter(filterId) {
-        store.setState({ practiceFilter: filterId }, { persist: false });
+      onSelectUnit(deckId, unitId) {
+        store.setState({ activePracticeDeckId: deckId, activePracticeUnitId: unitId });
       },
       onAnswerMcq(key, optionIndex) {
         const prev = store.getState().practiceAnswers;
@@ -262,6 +259,16 @@ function render(state) {
           practiceAnswers: { ...prev, [key]: { values: nextValues, submitted: true } }
         });
       },
+      onResetUnit(deck, unit) {
+        const prev = { ...store.getState().practiceAnswers };
+        unit.itemIds.forEach((id) => {
+          delete prev[`${deck.id}:${id}`];
+        });
+        store.setState({ practiceAnswers: prev });
+        toaster.show(
+          t(`Đã đặt lại bài luyện ${unit.code}.`, `Reset practice unit ${unit.code}.`)
+        );
+      },
       onResetDeck(deck) {
         const prev = { ...store.getState().practiceAnswers };
         const prefix = `${deck.id}:`;
@@ -270,7 +277,7 @@ function render(state) {
         });
         store.setState({ practiceAnswers: prev });
         toaster.show(
-          t("Đã đặt lại toàn bộ câu trả lời của bộ này.", "Reset all answers in this deck.")
+          t("Đã đặt lại toàn bộ câu trả lời của chương này.", "Reset all answers in this deck.")
         );
       },
       async onCopyReport(deck) {
@@ -589,7 +596,14 @@ function bindEvents() {
     ) {
       deckId = "day02-stdint-overflow-fixed-point";
     }
-    store.setState({ mode: "practice", activePracticeDeckId: deckId });
+    const targetDeck = PRACTICE_DECKS.find((d) => d.id === deckId) || PRACTICE_DECKS[0];
+    const hasUnit = targetDeck.units.some((u) => u.id === s.activePracticeUnitId);
+    const unitId = hasUnit ? s.activePracticeUnitId : targetDeck.units[0].id;
+    store.setState({
+      mode: "practice",
+      activePracticeDeckId: targetDeck.id,
+      activePracticeUnitId: unitId
+    });
   });
 
   narrowDiagram.addEventListener("change", () => {

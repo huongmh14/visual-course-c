@@ -58,6 +58,9 @@ export function loadPersistedSnapshot(defaults, availableLessonIds, storageKey =
   if (typeof saved.activePracticeDeckId === "string" && saved.activePracticeDeckId) {
     next.activePracticeDeckId = saved.activePracticeDeckId;
   }
+  if (typeof saved.activePracticeUnitId === "string" && saved.activePracticeUnitId) {
+    next.activePracticeUnitId = saved.activePracticeUnitId;
+  }
   return next;
 }
 
@@ -76,7 +79,8 @@ export function createStore(initialState, storageKey = STORAGE_KEY) {
       quizAnswers: s.quizAnswers,
       openAnswers: s.openAnswers,
       practiceAnswers: s.practiceAnswers,
-      activePracticeDeckId: s.activePracticeDeckId
+      activePracticeDeckId: s.activePracticeDeckId,
+      activePracticeUnitId: s.activePracticeUnitId
     });
   }
 

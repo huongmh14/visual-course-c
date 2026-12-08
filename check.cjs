@@ -317,6 +317,39 @@ function measureTextSpan(tx) {
     assert.ok(Array.isArray(deck.subtitle) && deck.subtitle.length === 2 && deck.subtitle.every(Boolean), deck.id);
     assert.ok(ready.some((l) => l.id === deck.lessonId), `Unknown deck lessonId: ${deck.lessonId}`);
     assert.equal(new Set(deck.items.map((i) => i.id)).size, deck.items.length, `Duplicate item id in ${deck.id}`);
+    assert.ok(Array.isArray(deck.units) && deck.units.length >= 3, `Deck ${deck.id} must be split into focused units`);
+
+    // Verify units cover every item in the deck cleanly with valid chains & knowledge connections
+    const coveredItemIds = new Set();
+    for (const unit of deck.units) {
+      assert.ok(unit.id && unit.code, `Unit missing id/code in ${deck.id}`);
+      assert.ok(Array.isArray(unit.title) && unit.title.length === 2 && unit.title.every(Boolean), unit.id);
+      assert.ok(Array.isArray(unit.goal) && unit.goal.length === 2 && unit.goal.every(Boolean), unit.id);
+      assert.ok(Array.isArray(unit.itemIds) && unit.itemIds.length >= 2, `Unit ${unit.id} needs >= 2 items`);
+      for (const itemId of unit.itemIds) {
+        assert.ok(deck.items.some((i) => i.id === itemId), `Unknown itemId ${itemId} in ${unit.id}`);
+        assert.ok(!coveredItemIds.has(itemId), `Duplicate itemId ${itemId} across units in ${deck.id}`);
+        coveredItemIds.add(itemId);
+      }
+      for (const edge of [unit.chain?.prev, unit.chain?.next].filter(Boolean)) {
+        const targetDeck = PRACTICE_DECKS.find((d) => d.id === edge.deckId);
+        assert.ok(targetDeck && targetDeck.units.some((u) => u.id === edge.unitId), `Broken chain edge in ${unit.id}`);
+      }
+      assert.ok(Array.isArray(unit.connections) && unit.connections.length >= 2, `Unit ${unit.id} must have >= 2 knowledge connections`);
+      for (const conn of unit.connections) {
+        assert.ok(Array.isArray(conn.badge) && conn.badge.length === 2 && conn.badge.every(Boolean), unit.id);
+        assert.ok(Array.isArray(conn.title) && conn.title.length === 2 && conn.title.every(Boolean), unit.id);
+        assert.ok(Array.isArray(conn.why) && conn.why.length === 2 && conn.why.every(Boolean), unit.id);
+        if (conn.kind === "practice") {
+          const td = PRACTICE_DECKS.find((d) => d.id === conn.targetDeckId);
+          assert.ok(td && td.units.some((u) => u.id === conn.targetUnitId), `Broken practice connection in ${unit.id}`);
+        } else {
+          const tl = ready.find((l) => l.id === conn.lessonId);
+          assert.ok(tl && tl.steps[conn.stepIndex], `Broken lesson connection in ${unit.id}`);
+        }
+      }
+    }
+    assert.equal(coveredItemIds.size, deck.items.length, `Some items in ${deck.id} are not assigned to any unit`);
 
     const types = new Set(deck.items.map((i) => i.type));
     assert.ok(types.has("mcq") && types.has("short") && types.has("code"), `Deck ${deck.id} must cover mcq, short, and code`);
